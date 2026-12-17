@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apple Hunt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff7df;color:#213e30;font:600 16px system-ui;text-align:center}
+main{width:min(94%,640px);margin:4vh auto}
+header,.stats{display:flex;align-items:center;justify-content:space-between}
+header{font-size:13px;letter-spacing:2px;text-transform:uppercase}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+#reset{background:none;font-size:16px}
+h1{font:bold clamp(48px,10vw,82px)/1 Georgia;letter-spacing:-.055em;margin:22px 0 8px}
+em{color:#c6402f}
+p{margin:0 0 22px}
+.stats{background:#214735;color:white;border-radius:18px;padding:14px 0}
+.stats span{flex:1;font-size:13px;color:#def0cc}
+.stats span+span{border-left:1px solid #ffffff40}
+b{display:block;color:white;font-size:24px}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,1.5vw,14px);margin:18px 0}
+.tile{background:#fffef6;border:2px solid #eddfbb;border-radius:20%;box-shadow:0 4px #e6d4aa;aspect-ratio:1.1;display:grid;place-items:center;padding:6%}
+svg{width:100%;height:auto;max-height:15vh;filter:drop-shadow(0 4px 1px #6335161a)}
+.tile:enabled:hover{background:#ffedb8;transform:translateY(-2px)}
+.tile:disabled{cursor:default;background:#e1edc9;box-shadow:none}
+.tile.bad{background:#ffd1bd}
+button:focus-visible{outline:4px solid #2675ad}
+#again{background:#bd392d;color:white;padding:14px 30px;border-radius:32px}
+#message{margin:18px 0 12px}
+</style>
+<main>
+<header>🌱 Orchard Club<button id="reset">↻ Restart</button></header>
+<h1>Apple <em>Hunt</em></h1>
+<p>Pick every apple. Each wrong pick costs a life!</p>
+<div class="stats"><span>ROUND<b id="round"></b></span><span>APPLES<b id="score"></b></span><span>LIVES<b id="lives"></b></span></div>
+<div id="board"></div>
+<div role="status" id="message"></div>
+<button hidden id="again">Play again</button>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const leaf = '<path d="M50 34Q54 18 45 10" stroke="#613821" stroke-width="5" fill="none" stroke-linecap="round"/><path fill="#488536" d="M51 23Q51 4 76 6Q72 24 51 23"/>'
+const fruit = {
+ Apple: '<path fill="#ee4535" d="M50 29C12 10 5 54 26 83Q34 94 50 88Q66 94 74 83C95 54 88 10 50 29"/><path fill="#c62825" d="M23 77Q72 98 81 36Q90 56 74 83Q66 94 50 88Q32 96 23 77"/>'+leaf,
+ Pear: '<path fill="#a4c536" d="M50 19C31 19 40 35 24 54C-10 107 110 107 76 54C60 35 69 19 50 19"/>'+leaf,
+ Orange: '<circle cx="50" cy="56" r="35" fill="#ff9921"/>'+leaf+'<path stroke="#d46c14" stroke-width="4" stroke-linecap="round" d="M67 66h1M57 73h1M71 56h1"/>',
+ Plum: '<ellipse cx="50" cy="57" rx="31" ry="35" fill="#8051ac"/><path fill="#603581" d="M55 24Q90 69 37 89C80 105 100 35 55 24"/>'+leaf,
+ Lemon: '<path fill="#f6d32a" d="M12 70Q10 28 61 22Q79 11 81 30Q105 75 36 86Q14 98 12 70"/><path fill="#458443" d="M72 24Q66 1 39 9Q49 27 72 24"/>'
+}
+let round, score, remaining, lives, timer, locked
+function update(){
+ $('round').textContent=round+' / 5'
+ $('score').textContent=score
+ $('lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives)
+}
+function deal(){
+ locked=false
+ remaining=round+1
+ const names=Object.keys(fruit)
+ const cards=Array.from({length:12},(_,i)=>i<remaining?'Apple':names[1+Math.floor(Math.random()*4)])
+ for(let i=11;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1))
+   ;[cards[i],cards[j]]=[cards[j],cards[i]]
+ }
+ $('board').replaceChildren()
+ cards.forEach(name=>{
+   const button=document.createElement('button')
+   button.className='tile'
+   button.setAttribute('aria-label',name)
+   button.innerHTML='<svg aria-hidden="true" viewBox="0 0 100 100">'+fruit[name]+'<ellipse cx="35" cy="44" rx="5" ry="10" transform="rotate(28 35 44)" fill="white" opacity=".48"/></svg>'
+   button.onclick=()=>pick(button,name)
+   $('board').append(button)
+ })
+ update()
+ hint()
+}
+function hint(){
+ $('message').textContent=remaining+' apple'+(remaining===1?'':'s')+' left to find'
+}
+function pick(button,name){
+ if(locked || button.disabled)return
+ button.disabled=true
+ if(name==='Apple'){
+   score++
+   remaining--
+   button.textContent='✓'
+   button.setAttribute('aria-label','Picked apple')
+   hint()
+ }else{
+   lives--
+   button.classList.add('bad')
+   $('message').textContent='Oops! That was a '+name.toLowerCase()+'.'
+ }
+ update()
+ if(lives && remaining)return
+ locked=true
+ if(!lives || round===5){
+   $('message').textContent=lives?'Perfect harvest! All 20 apples collected.':'Game over! Apples collected  ·  '+score
+   $('again').hidden=false
+ }else{
+   $('message').textContent='Round cleared!'
+   timer=setTimeout(()=>{round++;deal()},700)
+ }
+}
+function start(){
+ clearTimeout(timer)
+ round=1
+ score=0
+ lives=3
+ $('again').hidden=true
+ deal()
+}
+$('reset').onclick=$('again').onclick=start
+start()
+</script>
+</html>
