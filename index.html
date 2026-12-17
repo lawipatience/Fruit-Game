@@ -27,9 +27,50 @@ svg{width:100%;height:auto;max-height:15vh;filter:drop-shadow(0 4px 1px #6335161
 button:focus-visible{outline:4px solid #2675ad}
 #again{background:#bd392d;color:white;padding:14px 30px;border-radius:32px}
 #message{margin:18px 0 12px}
+@font-face{font-family:Lilita;src:url(game.woff2)}
+body{background:#85dbff;font:20px Lilita,system-ui}
+#garden,#lights{position:fixed;inset:0;pointer-events:none;z-index:-1}
+#menu{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7svh;padding:28px 0}
+[hidden]{display:none!important}
+#menu h1{font: min(24vw,15svh,154px)/.84 Lilita,sans-serif;letter-spacing:-.035em;margin:0;transform:rotate(-5deg);animation:bob 4s ease-in-out infinite;filter:drop-shadow(0 6px 3px #35206355)}
+#menu span{display:block;position:relative;color:#1945ab;-webkit-text-stroke:.09em #1945ab;text-shadow:0 .075em #102d77,0 .11em white}
+#menu span+span{color:#b53715;-webkit-text-stroke-color:#b53715;text-shadow:0 .075em #8c2919,0 .11em white}
+#menu span:after{content:attr(data-word);position:absolute;inset:0;background:linear-gradient(white 3%,#7fffff 24%,#13c7ff 52%,#527aff 92%);background-clip:text;color:transparent;text-shadow:none;-webkit-text-stroke:.014em #deffff}
+#menu span+span:after{background-image:linear-gradient(#fffcdc,#ffed50 25%,#ffac08 54%,#ff6221);-webkit-text-stroke-color:#fff7a2}
+nav{display:grid;gap:clamp(13px,2.4svh,24px);width:min(68vw,36svh,310px)}
+nav button,#again,#home{background:linear-gradient(#a6fa55,#60df29 46%,#3acb24 48%,#36b920);border:5px solid white;border-radius:100px;color:white;font-size:min(8vw,4.2svh,38px);height:clamp(54px,9svh,88px);text-shadow:0 3px #19327350;box-shadow:inset 0 4px #ffffff66,inset 0 -7px #003b742a,0 4px #c1edff,0 9px 9px #44206055;transition:transform .18s}
+nav button:nth-child(2),#home,#again{background:linear-gradient(#61efff,#12c6ff 46%,#00adfa 48%,#1672eb)}
+nav button:last-child{background:linear-gradient(#ffab80,#ff6760 46%,#ff4855 48%,#df2056)}
+nav button:hover{transform:scale(1.06)}
+nav button:active{transform:translateY(4px)}
+main{background:#fffae9f5;padding:16px;border-radius:28px;box-shadow:0 7px #d8ae6c,0 14px 35px #15386566;margin:2vh auto}
+main h1{font:clamp(28px,5vh,54px) Lilita;margin:4px}
+#home,#again{height:auto;font-size:18px;padding:6px 16px 10px;border-width:3px}
+#reset{font:18px Lilita}
+#lights i{position:absolute;color:#fffccd;text-shadow:0 0 10px gold;animation:float 6s ease-in-out infinite}
+@keyframes float{0%,100%{opacity:0;transform:translateY(30px) scale(.3)}50%{transform:translate(14px,-35px) rotate(45deg);opacity:1}}
+@keyframes bob{50%{transform:translateY(-9px) rotate(-3deg)}}
+#butterfly{position:fixed;pointer-events:none;bottom:12%;left:24%;width:4px;height:19px;background:#56204b;border-radius:80%;perspective:85px;animation:fly 10s ease-in-out infinite;z-index:-1}
+#butterfly:before,#butterfly:after{content:"";position:absolute;right:2px;top:-8px;width:20px;height:26px;background:radial-gradient(circle at 28% 28%,white 6%,#ff9be8 10%,#eb47a5 56%,#962db8);border:2px solid #681f83;border-radius:75% 100% 10% 100%;transform-origin:right bottom;animation:flap .23s ease-in-out infinite alternate}
+#butterfly:after{left:2px;scale:-1 1;transform-origin:center;translate:0 0;animation-name:rightWing}
+@keyframes rightWing{to{transform:translateX(11px) rotateY(80deg)}}
+@keyframes flap{to{transform:rotateY(80deg)}}
+@keyframes fly{0%,100%{transform:rotate(-25deg)}33%{transform:translate(20vw,4vh) rotate(24deg)}65%{transform:translate(50vw,-3vh) rotate(-18deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<main>
-<header>🌱 Orchard Club<button id="reset">↻ Restart</button></header>
+<canvas id="garden" aria-hidden="true"></canvas>
+<div id="lights" aria-hidden="true"></div>
+<section id="menu">
+<h1 aria-label="Apple Hunt"><span data-word="APPLE">APPLE</span><span data-word="HUNT">HUNT</span></h1>
+<nav aria-label="Choose difficulty">
+<button data-lives="5">EASY</button>
+<button data-lives="3">NORMAL</button>
+<button data-lives="1">HARD</button>
+</nav>
+</section>
+<script src="garden.js"></script>
+<main hidden>
+<header><button id="home">Menu</button><strong id="mode"></strong><button id="reset">↻ Restart</button></header>
 <h1>Apple <em>Hunt</em></h1>
 <p>Pick every apple. Each wrong pick costs a life!</p>
 <div class="stats"><span>ROUND<b id="round"></b></span><span>APPLES<b id="score"></b></span><span>LIVES<b id="lives"></b></span></div>
@@ -51,7 +92,7 @@ let round, score, remaining, lives, timer, locked
 function update(){
  $('round').textContent=round+' / 5'
  $('score').textContent=score
- $('lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives)
+ $('lives').textContent='♥'.repeat(lives)+'♡'.repeat(maxLives-lives)
 }
 function deal(){
  locked=false
@@ -106,11 +147,33 @@ function start(){
  clearTimeout(timer)
  round=1
  score=0
- lives=3
+ lives=maxLives
  $('again').hidden=true
  deal()
 }
 $('reset').onclick=$('again').onclick=start
-start()
+let maxLives=3
+const panel=document.querySelector('main')
+for(const choice of document.querySelectorAll('nav button')){
+ choice.onclick=()=>{
+   maxLives=Number(choice.dataset.lives)
+   $('mode').textContent=choice.textContent
+   $('menu').hidden=true
+   panel.hidden=false
+   start()
+   window.scrollTo(0,0)
+ }
+}
+$('home').onclick=()=>{
+ clearTimeout(timer)
+ panel.hidden=true
+ $('menu').hidden=false
+}
+for(let i=0;i<36;i++){
+ const star=document.createElement('i')
+ star.textContent='✦'
+ star.style.cssText='left:'+Math.random()*97+'%;top:'+Math.random()*100+'%;animation-delay:-'+Math.random()*6+'s;font-size:'+(10+Math.random()*22)+'px'
+ $('lights').append(star)
+}
 </script>
 </html>
